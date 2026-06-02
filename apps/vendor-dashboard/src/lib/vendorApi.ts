@@ -84,4 +84,26 @@ export const vendorApi = {
         const response = await api.delete(`/products/vendor/${id}`);
         return response.data;
     },
+
+    // AI Visual Search Status
+    getVisualSearchStatus: async () => {
+        const response = await api.get('/visual-search/status');
+        return response.data;
+    },
+
+    // AI Visual Search Generate Vectors
+    generateVectors: async () => {
+        const response = await api.post('/visual-search/generate-vectors?force=true');
+        return response.data;
+    },
+
+    // Match image similarity
+    searchImage: async (formData: FormData) => {
+        const response = await api.post('/visual-search', formData, {
+            headers: {
+                'Content-Type': 'multipart/form-data',
+            },
+        });
+        return response.data;
+    }
 };
