@@ -26,6 +26,42 @@ export default function CheckoutPage() {
   const [sectorCode, setSectorCode] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('stripe');
 
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvc, setCardCvc] = useState('');
+
+  const [paypalEmail, setPaypalEmail] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [bankAccountNumber, setBankAccountNumber] = useState('');
+
+  const [promoCode, setPromoCode] = useState('');
+  const [promoDiscount, setPromoDiscount] = useState(0);
+  const [promoApplied, setPromoApplied] = useState(false);
+
+  const handleAutofill = () => {
+    setName('AWKUM Viva Examiner');
+    setEmail('examiner@awkum.edu.pk');
+    setAddress('CS Department, AWKUM Main Campus, Mardan, Pakistan');
+    setSectorCode('AWKUM-CS-2026');
+  };
+
+  const handleApplyPromo = () => {
+    const code = promoCode.trim().toUpperCase();
+    if (code === 'VIVA100' || code === 'NEURAL100') {
+      setPromoDiscount(1.0);
+      setPromoApplied(true);
+      setError('');
+    } else if (code === 'VIVA50' || code === 'NEURAL50') {
+      setPromoDiscount(0.5);
+      setPromoApplied(true);
+      setError('');
+    } else {
+      setError('Invalid Promo Code matrix.');
+      setPromoDiscount(0);
+      setPromoApplied(false);
+    }
+  };
+
   const handlePlaceOrder = async () => {
     if (!isAuthenticated) {
       router.push('/login');
@@ -33,6 +69,26 @@ export default function CheckoutPage() {
     }
 
     if (items.length === 0) return;
+
+    if (!name || !email || !address || !sectorCode) {
+      setError('Please provide all shipping and identity details.');
+      return;
+    }
+
+    if (paymentMethod === 'stripe' && (!cardNumber || !cardExpiry || !cardCvc)) {
+      setError('Please configure all secure payment fields.');
+      return;
+    }
+
+    if (paymentMethod === 'paypal' && !paypalEmail) {
+      setError('Please enter your PayPal account address.');
+      return;
+    }
+
+    if (paymentMethod === 'bank' && (!bankName || !bankAccountNumber)) {
+      setError('Please provide bank entity name and account number.');
+      return;
+    }
 
     setLoading(true);
     setError('');
@@ -42,7 +98,7 @@ export default function CheckoutPage() {
         items: items.map(item => ({
           productId: item.productId,
           quantity: item.quantity,
-          price: item.price,
+          price: item.price * (1 - promoDiscount),
         })),
         paymentMethod,
         shippingAddress: { name, email, address, sectorCode }
@@ -120,9 +176,18 @@ export default function CheckoutPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Column 1: Shipping Info */}
             <section className="lg:col-span-4 backdrop-blur-[24px] bg-[rgba(19,19,21,0.6)] p-8 rounded-lg border border-outline-variant/10 shadow-2xl">
-              <div className="flex items-center gap-3 mb-8">
-                <span className="material-symbols-outlined text-primary">fingerprint</span>
-                <h2 className="font-headline text-xl font-bold tracking-tight">NEURAL IDENTITY &amp; SHIPPING PROTOCOL</h2>
+              <div className="flex justify-between items-center mb-8 gap-2">
+                <div className="flex items-center gap-3">
+                  <span className="material-symbols-outlined text-primary">fingerprint</span>
+                  <h2 className="font-headline text-lg font-bold tracking-tight uppercase">Identity Protocol</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAutofill}
+                  className="px-3 py-1 rounded bg-[#4cd7f6]/10 hover:bg-[#4cd7f6]/25 border border-[#4cd7f6]/30 text-[#4cd7f6] text-[9px] font-bold uppercase tracking-widest transition-colors"
+                >
+                  Autofill Demo
+                </button>
               </div>
               <div className="space-y-6">
                 <div className="space-y-2">
@@ -240,18 +305,40 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              <div className="pt-8 mt-8 border-t border-outline-variant/20 space-y-4">
+              <div className="pt-8 mt-8 border-t border-outline-variant/20 space-y-4 font-mono">
                 <div className="flex justify-between text-sm">
                   <span className="text-outline uppercase tracking-wider font-label text-[10px]">Subtotal_Load</span>
                   <span className="font-headline font-medium">${totalPrice.toFixed(2)}</span>
                 </div>
+                <div className="flex gap-2 pt-2 pb-2">
+                  <input
+                    type="text"
+                    value={promoCode}
+                    onChange={(e) => setPromoCode(e.target.value)}
+                    placeholder="PROMO_CODE (e.g. VIVA100)"
+                    className="flex-grow bg-surface-container-lowest border border-outline-variant/20 rounded px-3 py-2 text-xs text-on-surface uppercase placeholder:text-slate-600 focus:outline-none focus:border-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyPromo}
+                    className="px-4 py-2 bg-[#4cd7f6]/20 border border-[#4cd7f6]/30 rounded text-[#4cd7f6] text-[10px] font-bold uppercase tracking-wider hover:bg-[#4cd7f6]/30 transition-colors"
+                  >
+                    Apply
+                  </button>
+                </div>
+                {promoApplied && (
+                  <div className="flex justify-between text-xs text-green-400 font-mono">
+                    <span className="uppercase tracking-widest">[DISCOUNT {promoDiscount * 100}%]</span>
+                    <span>-${(totalPrice * promoDiscount).toFixed(2)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="text-outline uppercase tracking-wider font-label text-[10px]">Protocol_Fee</span>
                   <span className="font-headline font-medium text-primary">$0.00</span>
                 </div>
                 <div className="flex justify-between items-end pt-4 border-t border-outline-variant/20 mt-4">
                   <span className="text-on-surface font-headline font-bold uppercase tracking-widest text-xs">Total_Matrix_Cost</span>
-                  <span className="text-3xl font-headline font-bold text-primary tracking-tighter">${totalPrice.toFixed(2)}</span>
+                  <span className="text-3xl font-headline font-bold text-primary tracking-tighter">${(totalPrice * (1 - promoDiscount)).toFixed(2)}</span>
                 </div>
               </div>
             </section>
@@ -264,9 +351,9 @@ export default function CheckoutPage() {
                   <h2 className="font-headline text-xl font-bold tracking-tight uppercase">Payment Matrix</h2>
                 </div>
                 <div className="grid grid-cols-1 gap-4">
-                  <label className="relative group cursor-pointer">
+                  <label className="relative group cursor-pointer" onClick={() => setPaymentMethod('stripe')}>
                     <input 
-                      className="peer hidden" 
+                      className="peer absolute opacity-0 w-0 h-0" 
                       name="payment" 
                       type="radio" 
                       value="stripe" 
@@ -284,9 +371,9 @@ export default function CheckoutPage() {
                     </div>
                   </label>
 
-                  <label className="relative group cursor-pointer">
+                  <label className="relative group cursor-pointer" onClick={() => setPaymentMethod('paypal')}>
                     <input 
-                      className="peer hidden" 
+                      className="peer absolute opacity-0 w-0 h-0" 
                       name="payment" 
                       type="radio" 
                       value="paypal"
@@ -304,9 +391,9 @@ export default function CheckoutPage() {
                     </div>
                   </label>
 
-                  <label className="relative group cursor-pointer">
+                  <label className="relative group cursor-pointer" onClick={() => setPaymentMethod('bank')}>
                     <input 
-                      className="peer hidden" 
+                      className="peer absolute opacity-0 w-0 h-0" 
                       name="payment" 
                       type="radio" 
                       value="bank"
@@ -324,9 +411,9 @@ export default function CheckoutPage() {
                     </div>
                   </label>
 
-                  <label className="relative group cursor-pointer">
+                  <label className="relative group cursor-pointer" onClick={() => setPaymentMethod('cod')}>
                     <input 
-                      className="peer hidden" 
+                      className="peer absolute opacity-0 w-0 h-0" 
                       name="payment" 
                       type="radio" 
                       value="cod"
@@ -344,6 +431,133 @@ export default function CheckoutPage() {
                     </div>
                   </label>
                 </div>
+
+                {paymentMethod === 'stripe' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="mt-6 space-y-4 border-t border-outline-variant/10 pt-6"
+                  >
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-outline font-bold">Secure Card Number</label>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          maxLength={19}
+                          value={cardNumber}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/\s+/g, '').replace(/[^0-9]/gi, '');
+                            const matches = v.match(/\d{4,16}/g);
+                            const match = matches && matches[0] || '';
+                            const parts = [];
+                            for (let i = 0, len = match.length; i < len; i += 4) {
+                              parts.push(match.substring(i, i + 4));
+                            }
+                            if (parts.length > 0) {
+                              setCardNumber(parts.join(' '));
+                            } else {
+                              setCardNumber(v);
+                            }
+                          }}
+                          className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all font-mono"
+                          placeholder="4111 2222 3333 4444"
+                        />
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 material-symbols-outlined text-sm">lock</span>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-outline font-bold">Expiry Date</label>
+                        <input
+                          type="text"
+                          maxLength={5}
+                          value={cardExpiry}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/[^0-9]/g, '');
+                            if (v.length >= 2) {
+                              setCardExpiry(v.slice(0, 2) + '/' + v.slice(2, 4));
+                            } else {
+                              setCardExpiry(v);
+                            }
+                          }}
+                          className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all font-mono"
+                          placeholder="MM/YY"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[10px] uppercase tracking-widest text-outline font-bold">Security Code (CVC)</label>
+                        <input
+                          type="password"
+                          maxLength={3}
+                          value={cardCvc}
+                          onChange={(e) => setCardCvc(e.target.value.replace(/[^0-9]/g, ''))}
+                          className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-all font-mono"
+                          placeholder="•••"
+                        />
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {paymentMethod === 'paypal' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="mt-6 space-y-4 border-t border-outline-variant/10 pt-6"
+                  >
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-outline font-bold">PayPal Account Address</label>
+                      <input
+                        type="email"
+                        value={paypalEmail}
+                        onChange={(e) => setPaypalEmail(e.target.value)}
+                        className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-[#0070ba] focus:ring-1 focus:ring-[#0070ba]/20 transition-all font-mono"
+                        placeholder="paypal-auth@network.node"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+
+                {paymentMethod === 'bank' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="mt-6 space-y-4 border-t border-outline-variant/10 pt-6"
+                  >
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-outline font-bold">Bank Entity Name</label>
+                      <input
+                        type="text"
+                        value={bankName}
+                        onChange={(e) => setBankName(e.target.value)}
+                        className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-tertiary focus:ring-1 focus:ring-tertiary/20 transition-all font-mono"
+                        placeholder="e.g. Apex Cybernetic Bank"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-[10px] uppercase tracking-widest text-outline font-bold">IBAN / Account Number</label>
+                      <input
+                        type="text"
+                        value={bankAccountNumber}
+                        onChange={(e) => setBankAccountNumber(e.target.value)}
+                        className="w-full bg-surface-container-lowest border border-outline-variant/20 rounded-md p-3 text-xs text-on-surface placeholder:text-outline/30 focus:outline-none focus:border-tertiary focus:ring-1 focus:ring-tertiary/20 transition-all font-mono"
+                        placeholder="PK99 APEX 0000 1234 5678 90"
+                      />
+                    </div>
+                  </motion.div>
+                )}
+
+                {paymentMethod === 'cod' && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    className="mt-6 p-4 rounded bg-secondary/5 border border-secondary/20 border-dashed"
+                  >
+                    <p className="text-[10px] text-secondary font-medium uppercase tracking-wider leading-relaxed">
+                      Cash on Delivery protocol active. Requisition amount will be collected at Destination Node coordinates.
+                    </p>
+                  </motion.div>
+                )}
 
                 <div className="mt-8 p-4 rounded-md bg-tertiary/5 border border-tertiary/20">
                   <div className="flex gap-3">

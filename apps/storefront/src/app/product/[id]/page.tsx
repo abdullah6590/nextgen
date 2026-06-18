@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
+import { useCart } from '../../../contexts/CartContext';
 import Link from 'next/link';
 
 interface Product {
@@ -21,7 +22,32 @@ const API_URL = 'http://localhost:8080';
 
 export default function ProductDeepDive() {
   const params = useParams();
+  const router = useRouter();
+  const { addToCart } = useCart();
   const productId = params?.id as string;
+
+  const handleAddToCart = () => {
+    if (!product) return;
+    addToCart({
+      productId: product._id,
+      name: product.name,
+      price: product.price,
+      quantity: 1,
+      image: product.images?.[0]
+    });
+  };
+
+  const handlePurchaseNow = () => {
+    if (!product) return;
+    addToCart({
+      productId: product._id,
+      name: product.name,
+      price: product.price,
+      quantity: 1,
+      image: product.images?.[0]
+    });
+    router.push('/checkout');
+  };
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -206,10 +232,16 @@ export default function ProductDeepDive() {
           </div>
 
           <div className="mt-auto flex flex-col gap-4">
-            <button className="w-full py-5 rounded-full bg-[#4cd7f6] text-[#003640] font-headline font-black uppercase tracking-[0.2em] scale-100 hover:scale-[1.05] active:scale-95 transition-all duration-300 glow-pulse-cyan flex items-center justify-center gap-3">
+            <button 
+              onClick={handleAddToCart}
+              className="w-full py-5 rounded-full bg-[#4cd7f6] text-[#003640] font-headline font-black uppercase tracking-[0.2em] scale-100 hover:scale-[1.05] active:scale-95 transition-all duration-300 glow-pulse-cyan flex items-center justify-center gap-3"
+            >
               <span className="material-symbols-outlined">shopping_cart</span> ADD TO CART
             </button>
-            <button className="w-full py-5 rounded-full bg-[#d0bcff] text-[#3c0091] font-headline font-black uppercase tracking-[0.2em] scale-100 hover:scale-[1.05] active:scale-95 transition-all duration-300 glow-pulse-violet flex items-center justify-center gap-3">
+            <button 
+              onClick={handlePurchaseNow}
+              className="w-full py-5 rounded-full bg-[#d0bcff] text-[#3c0091] font-headline font-black uppercase tracking-[0.2em] scale-100 hover:scale-[1.05] active:scale-95 transition-all duration-300 glow-pulse-violet flex items-center justify-center gap-3"
+            >
               <span className="material-symbols-outlined">payments</span> PURCHASE NOW
             </button>
           </div>

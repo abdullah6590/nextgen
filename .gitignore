@@ -50,3 +50,7 @@ vite.config.*.timestamp*
 .nx/polygraph
 .claude/worktrees
 .claude/settings.local.json
+# Environment variables
+.env
+.env.*
+!.env.example
