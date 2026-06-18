@@ -9,7 +9,37 @@ export const Chatbot = () => {
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [geminiAvailable, setGeminiAvailable] = useState(false);
+  const [ollamaAvailable, setOllamaAvailable] = useState(false);
+  const [ollamaModels, setOllamaModels] = useState<string[]>([]);
+  const [selectedModel, setSelectedModel] = useState<'gemini' | 'ollama'>('gemini');
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const checkModelAvailability = async () => {
+      try {
+        const res = await fetch('/api/chat');
+        const data = await res.json();
+        setGeminiAvailable(data.geminiAvailable);
+        setOllamaAvailable(data.ollamaAvailable);
+        setOllamaModels(data.ollamaModels || []);
+        
+        if (data.geminiAvailable) {
+          setSelectedModel('gemini');
+        } else if (data.ollamaAvailable) {
+          setSelectedModel('ollama');
+        } else {
+          setSelectedModel('gemini');
+        }
+      } catch (e) {
+        console.warn('Failed to verify API status:', e);
+        setGeminiAvailable(false);
+        setOllamaAvailable(false);
+        setSelectedModel('gemini');
+      }
+    };
+    checkModelAvailability();
+  }, []);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -35,7 +65,8 @@ export const Chatbot = () => {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          messages: [...messages, { role: 'user', content: userMessage }]
+          messages: [...messages, { role: 'user', content: userMessage }],
+          model: selectedModel
         }),
       });
 
@@ -67,7 +98,8 @@ export const Chatbot = () => {
       }
     } catch (error) {
       console.error('Chat error:', error);
-      setMessages(prev => [...prev, { role: 'assistant', content: 'Neural connection lost. Please ensure the backend matrix (Ollama) is active.' }]);
+      const modelLabel = selectedModel === 'gemini' ? 'Gemini 2.5' : 'Ollama';
+      setMessages(prev => [...prev, { role: 'assistant', content: `Neural connection lost. Please ensure the backend matrix (${modelLabel}) is active.` }]);
     } finally {
       setIsLoading(false);
     }
@@ -81,11 +113,28 @@ export const Chatbot = () => {
           <div className="bg-gradient-to-r from-cyan-900/40 to-violet-900/40 p-4 border-b border-cyan-500/20 flex justify-between items-center">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-cyan-400">smart_toy</span>
-              <span className="font-headline font-bold text-cyan-50 text-sm tracking-wider uppercase">Neural Assistant</span>
+              <span className="font-headline font-bold text-cyan-50 text-xs sm:text-sm tracking-wider uppercase">Neural Assistant</span>
             </div>
-            <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white transition-colors">
-              <span className="material-symbols-outlined text-sm">close</span>
-            </button>
+            
+            <div className="flex items-center gap-2">
+              <select
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value as 'gemini' | 'ollama')}
+                className="bg-[#1c1c1f] border border-cyan-500/30 rounded px-2 py-1 text-[11px] text-cyan-400 font-bold focus:outline-none focus:border-cyan-400 cursor-pointer transition-colors"
+                title="Select Active AI Model"
+              >
+                <option value="gemini" disabled={!geminiAvailable}>
+                  Gemini 2.5 {!geminiAvailable ? '(Offline)' : ''}
+                </option>
+                <option value="ollama">
+                  Ollama {ollamaAvailable ? `(${ollamaModels[0]?.split(':')[0] || 'L3'})` : '(Offline)'}
+                </option>
+              </select>
+              
+              <button onClick={() => setIsOpen(false)} className="text-slate-400 hover:text-white transition-colors flex items-center">
+                <span className="material-symbols-outlined text-sm">close</span>
+              </button>
+            </div>
           </div>
 
           {/* Messages */}
